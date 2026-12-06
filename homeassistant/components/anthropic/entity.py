@@ -1167,7 +1167,25 @@ class AnthropicBaseLLMEntity(CoordinatorEntity[AnthropicCoordinator]):
         # To prevent infinite loops, we limit the number of iterations
         for iteration in range(max_iterations):
             try:
-                stream = await client.messages.create(**model_args)
+                if (thinking := model_args.get("thinking")) is not None and thinking[
+                    "type"
+                ] == "adaptive":
+                    stream = await client.messages.create(
+                        **model_args,
+                        extra_headers={
+                            "anthropic-beta": "thinking-binding-controls-2026-08-01"
+                        },
+                        extra_body={
+                            "thinking": {
+                                **thinking,
+                                "block_binding": {
+                                    "prefix_mismatch_behavior": "drop_block",
+                                },
+                            },
+                        },
+                    )
+                else:
+                    stream = await client.messages.create(**model_args)
                 delta_stream = AnthropicDeltaStream(stream)
 
                 try:
